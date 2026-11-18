@@ -21,6 +21,9 @@ use Zalt\Model\MetaModelInterface;
  */
 interface SqlRunnerInterface
 {
+    /** Constant for meta field name for grouping */
+    const GROUP_BY = 'groupBy';
+
     /**
      * Constant for nat an SQL columns
      */
