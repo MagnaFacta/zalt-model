@@ -11,12 +11,14 @@ declare(strict_types=1);
 
 namespace Zalt\Model\Bridge;
 
+use ArrayObject;
 use Zalt\Late\Late;
 use Zalt\Late\LateCall;
 use Zalt\Late\Repeatable;
 use Zalt\Late\RepeatableInterface;
 use Zalt\Model\Data\DataReaderInterface;
 use Zalt\Model\Exception\MetaModelException;
+use Zalt\Model\MetaModelInterface;
 
 /**
  *
@@ -28,28 +30,28 @@ abstract class BridgeAbstract implements BridgeInterface
 {
     /**
      *
-     * @var \Zalt\Model\Bridge\BridgeInterface
+     * @var ?BridgeInterface
      */
-    protected $_chainedBridge;
+    protected ?BridgeInterface $_chainedBridge = null;
 
     /**
      * @var array $name => [displayFunctions]
      */
-    protected $_compilations = [];
+    protected array $_compilations = [];
 
     /**
      * Nested array or single row, depending on mode
      *
-     * @var mixed array, ArrayObject or false when no row was found
+     * @var array|ArrayObject|false when no row was found
      */
-    protected $_data = null;
+    protected array|ArrayObject|false|null $_data = null;
 
     /**
      * A lazy repeater
      *
-     * @var \Zalt\Late\RepeatableInterface
+     * @var ?RepeatableInterface
      */
-    protected $_repeater = null;
+    protected ?RepeatableInterface $_repeater = null;
 
     /**
      * @var array Stroage for formatted names
@@ -67,9 +69,9 @@ abstract class BridgeAbstract implements BridgeInterface
     public string $lateStackName = 'bridge';
 
     /**
-     * @var \Zalt\Model\MetaModelInterface
+     * @var MetaModelInterface
      */
-    protected $metaModel;
+    protected MetaModelInterface $metaModel;
 
     /**
      * @var int One of the self::MODE constants
@@ -87,7 +89,7 @@ abstract class BridgeAbstract implements BridgeInterface
      * Extra parameters can be added in subclasses, but the first parameter
      * must remain the model.
      *
-     * @param \Zalt\Model\Data\DataReaderInterface $dataModel
+     * @param DataReaderInterface $dataModel
      */
     public function __construct(protected DataReaderInterface $dataModel)
     {
@@ -100,7 +102,7 @@ abstract class BridgeAbstract implements BridgeInterface
      *
      * @param string $name The field name or key name
      * @return mixed Lazy unless in single row mode
-     * @throws \Zalt\Model\Exception\MetaModelException
+     * @throws MetaModelException
      */
     public function __get(string $name): mixed
     {
@@ -113,7 +115,7 @@ abstract class BridgeAbstract implements BridgeInterface
      * @param string $name The field name or key name
      * @param boolean $throwError By default we throw an error until rendering
      * @return string The real name and not e.g. the key id
-     * @throws \Zalt\Model\Exception\MetaModelException
+     * @throws MetaModelException
      */
     protected function _checkName(string $name, $throwError = true): string
     {
@@ -196,7 +198,7 @@ abstract class BridgeAbstract implements BridgeInterface
      *
      * @param string $name The field name or key name
      * @return mixed Lazy unless in single row mode
-     * @throws \Zalt\Model\Exception\MetaModelException
+     * @throws MetaModelException
      */
     public function getFormatted(string $name): mixed
     {
@@ -226,7 +228,7 @@ abstract class BridgeAbstract implements BridgeInterface
      * Return the lazy value without any processing.
      *
      * @param string $name The field name or key name
-     * @return \Zalt\Late\LateCall
+     * @return ?LateCall
      */
     public function getLate(string $name): ?LateCall
     {
@@ -270,7 +272,7 @@ abstract class BridgeAbstract implements BridgeInterface
 
     /**
      *
-     * @return \Zalt\Model\Data\DataReaderInterface
+     * @return DataReaderInterface
      */
     public function getModel(): DataReaderInterface
     {
@@ -280,7 +282,7 @@ abstract class BridgeAbstract implements BridgeInterface
     /**
      * Get the repeater source for the lazy data
      *
-     * @return \Zalt\Late\RepeatableInterface
+     * @return RepeatableInterface
      */
     public function getRepeater(): RepeatableInterface
     {
@@ -298,7 +300,7 @@ abstract class BridgeAbstract implements BridgeInterface
     /**
      * Switch to single row mode and return that row.
      *
-     * @return array, ArrayObject or false when no row was found
+     * @return mixed array|ArrayObject|false or false when no row was found
      */
     public function getRow(): mixed
     {
@@ -309,7 +311,7 @@ abstract class BridgeAbstract implements BridgeInterface
         return $this->_data;
     }
 
-    protected function getUrl(array $params = [])
+    protected function getUrl(array $params = []): array
     {
         return array_merge($this->currentUrl, $params);
     }
@@ -329,8 +331,8 @@ abstract class BridgeAbstract implements BridgeInterface
      * Set the mode to one of Lazy (works with any other mode), one single row or multi row mode.
      *
      * @param int $mode On of the MODE_ constants
-     * @return \Zalt\Model\Bridge\BridgeInterface (continuation pattern)
-     * @throws \Zalt\Model\Exception\MetaModelException The mode can only be set once
+     * @return BridgeInterface (continuation pattern)
+     * @throws MetaModelException The mode can only be set once
      */
     public function setMode(int $mode): BridgeInterface
     {
@@ -354,7 +356,7 @@ abstract class BridgeAbstract implements BridgeInterface
      * Set the repeater source for the lazy data
      *
      * @param mixed $repeater \MUtil\Lazy\RepeatableInterface or something that can be made into one.
-     * @return \Zalt\Model\Bridge\BridgeInterface (continuation pattern)
+     * @return BridgeInterface (continuation pattern)
      */
     public function setRepeater($repeater): BridgeInterface
     {
@@ -377,7 +379,7 @@ abstract class BridgeAbstract implements BridgeInterface
      *
      * @param ?array $row Or load from model
      */
-    public function setRow(?array $row = null)
+    public function setRow(?array $row = null): void
     {
         $this->setMode(self::MODE_SINGLE_ROW);
 

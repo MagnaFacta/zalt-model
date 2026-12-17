@@ -47,7 +47,6 @@ class ConcatenatedTypeTest extends TestCase
         $metaModel->set('id', [MetaModelInterface::TYPE_ID => MetaModelInterface::TYPE_NUMERIC, 'key' => true]);
         $metaModel->set('concat');
 
-        // @phpstan-ignore return.type
         return $model;
     }
 
