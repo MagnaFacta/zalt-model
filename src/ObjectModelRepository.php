@@ -18,6 +18,9 @@ use Zalt\Model\Mapping\Database\JoinTable;
 use Zalt\Model\Mapping\Database\JoinType;
 use Zalt\Model\Mapping\Database\Key;
 use Zalt\Model\Mapping\Database\Table;
+use Zalt\Model\Mapping\Dependency;
+use Zalt\Model\Mapping\Group;
+use Zalt\Model\Mapping\Meta;
 use Zalt\Model\Mapping\MetaSetterInterface;
 use Zalt\Model\Mapping\Naming\NamingStrategy;
 use Zalt\Model\Mapping\Naming\NamingStrategyInterface;
@@ -186,21 +189,75 @@ class ObjectModelRepository
         return $mappedFields;
     }
 
+    private function checkGroupMember(object $member, ReflectionParameter $parameter): void
+    {
+        $location = $parameter->getDeclaringClass()?->getName() . '::$' . $parameter->getName();
+        $memberClassName = get_class($member);
+
+        if (! ($member instanceof MetaSetterInterface
+            || $member instanceof Column
+            || $member instanceof Key
+            || $member instanceof OnLoad
+            || $member instanceof OnSave
+        )) {
+            throw new MetaModelException("Group on $location contains unsupported members of type $memberClassName");
+        }
+        if (($member->groups ?? null) !== null) {
+            throw new MetaModelException("Group on $location contains $memberClassName with its own groups, set them on the group instead");
+        }
+    }
+
     private function getKeyInfo(ReflectionParameter $parameter, array $groups): ?Key
     {
-        $key = null;
-        foreach ($parameter->getAttributes(Key::class) as $keyAttribute) {
-            $keyInfo = $keyAttribute->newInstance();
-            if (!$this->appliesTo($keyInfo->groups, $groups)) {
+        return $this->getApplicableParameterAttribute($parameter, Key::class, $groups);
+    }
+
+    private function addDependencies(MetaModelInterface $metaModel, ReflectionClass $reflectionClass, array $groups): void
+    {
+        $dependencyAttributes = $reflectionClass->getAttributes(Dependency::class);
+        foreach ($dependencyAttributes as $dependencyAttribute) {
+            $attribute = $dependencyAttribute->newInstance();
+            if (!$this->appliesTo($attribute->groups, $groups)) {
                 continue;
             }
+            $dependency = $this->metaModelLoader->createDependency($attribute->class, ...$attribute->options);
+            $metaModel->addDependency($dependency);
+        }
+    }
 
-            if ($key === null || $keyInfo->groups !== null) {
-                $key = $keyInfo;
+    private function addLoadSaveCallbacks(MetaModelInterface $metaModel, ReflectionParameter $parameter, string $name, array $groups): void
+    {
+        $onLoad = $this->getApplicableParameterAttribute($parameter, OnLoad::class, $groups);
+        if ($onLoad !== null) {
+            $metaModel->setOnLoad($name, $this->resolveCallable($onLoad->callable));
+        }
+
+        $onSave = $this->getApplicableParameterAttribute($parameter, OnSave::class, $groups);
+        if ($onSave !== null) {
+            $metaModel->setOnLoad($name, $this->resolveCallable($onSave->callable));
+        }
+    }
+
+    private function addModelMeta(MetaModelInterface $metaModel, ReflectionClass $reflectionClass, array $groups): void
+    {
+        $base = [];
+        $grouped = [];
+        $metaAttributes = $reflectionClass->getAttributes(Meta::class);
+        foreach ($metaAttributes as $metaAttribute) {
+            $attribute = $metaAttribute->newInstance();
+            if (!$this->appliesTo($attribute->groups, $groups)) {
+                continue;
+            }
+            if ($attribute->groups === null) {
+                $base[$attribute->key] = $attribute->value;
+            } else {
+                $grouped[$attribute->key] = $attribute->value;
             }
         }
 
-        return $key;
+        foreach(array_replace($base, $grouped) as $key => $value) {
+            $metaModel->setMeta($key, $this->resolveValue($value));
+        }
     }
 
     private function addTransformers(MetaModelInterface $metaModel, ReflectionClass $reflectionClass, array $groups): void
