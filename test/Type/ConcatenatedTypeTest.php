@@ -10,6 +10,7 @@ declare(strict_types=1);
 
 namespace Zalt\Model\Type;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Zalt\Model\MetaModelInterface;
 use Zalt\Model\MetaModelTestTrait;
@@ -68,8 +69,6 @@ class ConcatenatedTypeTest extends TestCase
     }
 
     /**
-     * @dataProvider providerTimes
-     *
      * @param string $input
      * @param string $display
      * @param string $stored
@@ -79,6 +78,7 @@ class ConcatenatedTypeTest extends TestCase
      * @return void
      * @throws \Zalt\Model\Exception\ModelException
      */
+    #[DataProvider('providerTimes')]
     public function testToStrings(string $input, array $loaded, string $display, string $stored, string $seperatorChar, mixed $displaySeperator, bool $valuePad): void
     {
         $row       = ['id' => 1, 'concat' => $input];
