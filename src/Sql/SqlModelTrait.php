@@ -322,7 +322,9 @@ trait SqlModelTrait
     {
         foreach ($primaryKeys as $name) {
             $copyKey = $this->getKeyCopyName($name);
-            $returnValues[$copyKey] = $returnValues[$name];
+            if (isset($returnValues[$name])) {
+                $returnValues[$copyKey] = $returnValues[$name];
+            }
         }
 
         return $returnValues;
