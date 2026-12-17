@@ -252,7 +252,7 @@ class ObjectModelRepository
 
         $onSave = $this->getApplicableParameterAttribute($parameter, OnSave::class, $groups);
         if ($onSave !== null) {
-            $metaModel->setOnLoad($name, $this->resolveCallable($onSave->callable));
+            $metaModel->setOnSave($name, $this->resolveCallable($onSave->callable));
         }
     }
 
@@ -538,7 +538,7 @@ class ObjectModelRepository
             $object = $this->container->get($callable->className);
 
             if (!method_Exists($object, $callable->methodName)) {
-                throw new MetaModelException("Method $callable->methodName::$callable->methodName() does not exist");
+                throw new MetaModelException("Method $callable->className::$callable->methodName() does not exist");
             }
             $container = $this->container;
             return $object->{$callable->methodName}(...);
