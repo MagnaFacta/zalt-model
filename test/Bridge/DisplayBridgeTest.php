@@ -10,6 +10,7 @@ declare(strict_types=1);
 
 namespace Zalt\Model\Bridge;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Zalt\Late\Late;
 use Zalt\Late\LateInterface;
@@ -61,7 +62,6 @@ class DisplayBridgeTest extends TestCase
     }
 
     /**
-     * @dataProvider provideDecimals
      * @param array $row
      * @param int $decimals
      * @param string $locale
@@ -69,10 +69,11 @@ class DisplayBridgeTest extends TestCase
      * @return void
      * @throws \Zalt\Model\Exception\MetaModelException
      */
+    #[DataProvider('provideDecimals')]
     public function testDecimals(array $row, int $decimals, string $locale, ?string $output)
     {
         if (! setlocale(LC_ALL, $locale, substr($locale, 0, 2))) {
-            return;
+            $this->markTestSkipped("Locale $locale is not available on this system");
         }
 
         $model     = $this->getModelLoaded([$row]);
@@ -119,7 +120,6 @@ class DisplayBridgeTest extends TestCase
     }
 
     /**
-     * @dataProvider provideNumberFormat
      * @param array $row
      * @param mixed $format
      * @param string $locale
@@ -127,10 +127,11 @@ class DisplayBridgeTest extends TestCase
      * @return void
      * @throws \Zalt\Model\Exception\MetaModelException
      */
+    #[DataProvider('provideNumberFormat')]
     public function testNumberFormat(array $row, mixed $format, string $locale, ?string $output)
     {
         if (! setlocale(LC_ALL, $locale, substr($locale, 0, 2))) {
-            return;
+            $this->markTestSkipped("Locale $locale is not available on this system");
         }
 
         $model     = $this->getModelLoaded([$row]);
