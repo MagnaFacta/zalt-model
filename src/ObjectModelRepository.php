@@ -25,6 +25,8 @@ use Zalt\Model\Mapping\MetaSetterInterface;
 use Zalt\Model\Mapping\Naming\NamingStrategy;
 use Zalt\Model\Mapping\Naming\NamingStrategyInterface;
 use Zalt\Model\Mapping\Naming\SnakeCaseNamingStrategy;
+use Zalt\Model\Mapping\OnLoad;
+use Zalt\Model\Mapping\OnSave;
 use Zalt\Model\Mapping\Trans;
 use Zalt\Model\Mapping\Transformer;
 use Zalt\Model\Ra\PhpArrayModel;
@@ -69,6 +71,9 @@ class ObjectModelRepository
 
         if ($tableInfo = $this->getTableInfo($reflectionClass)) {
             $model = new JoinModel($metaModel, $this->sqlRunner);
+            if ($tableInfo->prefix) {
+                $model->getMetaModel()->setMeta('prefix', $tableInfo->prefix);
+            }
 
             // Grouped rows do not map to table rows, so they cannot be saved
             $model->startJoin($tableInfo->name, !($tableInfo->readonly || $groupByInfo));
@@ -88,6 +93,10 @@ class ObjectModelRepository
         }
 
         $this->addTransformers($metaModel, $reflectionClass, $groups);
+        $this->addDependencies($metaModel, $reflectionClass, $groups);
+        $this->addModelMeta($metaModel, $reflectionClass, $groups);
+
+
 
         return $model;
     }
@@ -164,6 +173,13 @@ class ObjectModelRepository
 
             $settings = $this->getFieldInfo($parameter, $tableInfo, $groups);
 
+            if ($tableInfo && !$metaModel->has($name) && !isset($settings['column_expression'])) {
+                $location  = $reflectionClass->getName() . '::$' . $parameter->getName();
+                throw new MetaModelException(
+                    "Column '$name' of $location does not exist in the main or joined tables"
+                );
+            }
+
             if ($settings) {
                 $metaModel->set($name, $settings);
             }
@@ -171,6 +187,8 @@ class ObjectModelRepository
             if ($parameter->getName() !== $name) {
                 $metaModel->setAlias($parameter->getName(), $name);
             }
+
+            $this->addLoadSaveCallbacks($metaModel, $parameter, $name, $groups);
 
             $keyInfo = $this->getKeyInfo($parameter, $groups);
             if ($keyInfo !== null) {
@@ -272,6 +290,29 @@ class ObjectModelRepository
             $metaModel->addTransformer($transformer);
         }
     }
+
+    /**
+     *
+     * @template T of object
+     * @param ReflectionParameter $parameter
+     * @param class-string<T> $class
+     * @param array $groups
+     * @return T|null
+     */
+    private function getApplicableParameterAttribute(ReflectionParameter $parameter, string $class, array $groups): ?object
+    {
+        $result = null;
+        foreach($this->getParameterAttributes($parameter, $class) as [$attribute, $attributeGroups]) {
+            if (!$this->appliesTo($attributeGroups, $groups)) {
+                continue;
+            }
+            if ($result === null || $attributeGroups !== null) {
+                $result = $attribute;
+            }
+        }
+        return $result;
+    }
+
     private function getFieldInfo(
         ReflectionParameter $parameter,
         ?Table $mainTableInfo = null,
@@ -281,11 +322,8 @@ class ObjectModelRepository
         $base = [];
         $grouped = [];
 
-        $attributes = $parameter->getAttributes(MetaSetterInterface::class, \ReflectionAttribute::IS_INSTANCEOF);
-        foreach ($attributes as $reflectionAttribute) {
-            $attribute = $reflectionAttribute->newInstance();
-
-            $attributeGroups = $attribute->groups ?? null;
+        $attributes = $this->getParameterAttributes($parameter, MetaSetterInterface::class);
+        foreach ($attributes as [$attribute, $attributeGroups]) {
             if (!$this->appliesTo($attributeGroups, $groups)) {
                 continue;
             }
@@ -337,14 +375,13 @@ class ObjectModelRepository
     {
         $column = null;
 
-        $columnAttributes = $parameter->getAttributes(Column::class);
-        foreach($columnAttributes as $columnAttribute) {
-            $columnInfo = $columnAttribute->newInstance();
-            if (! $this->appliesTo($columnInfo->groups, $groups)) {
+        $columnAttributes = $this->getParameterAttributes($parameter, Column::class);
+        foreach($columnAttributes as [$columnInfo, $columnGroups]) {
+            if (! $this->appliesTo($columnGroups, $groups)) {
                 continue;
             }
 
-            if ($column === null || $columnInfo->groups !== null) {
+            if ($column === null || $columnGroups !== null) {
                 $column = $columnInfo;
             }
         }
@@ -441,6 +478,41 @@ class ObjectModelRepository
         return new $strategyClass();
     }
 
+    /**
+     * Attributes of $parameter that are an instance of $class, declared directly or nested in a #[Group],
+     * each paired with the groups it applies to (null = all groups).
+     *
+     * @template T of object
+     * @param class-string<T> $class
+     * @return list<array{T, string|array|null}>
+     */
+    private function getParameterAttributes(ReflectionParameter $parameter, string $class): array
+    {
+        $result = [];
+        foreach ($parameter->getAttributes() as $reflectionAttribute) {
+            $attributeClass = $reflectionAttribute->getName();
+
+            if (is_a($attributeClass, Group::class, true)) {
+                $group = $reflectionAttribute->newInstance();
+                if (! $group->groups) {
+                    $location = $parameter->getDeclaringClass()?->getName() . '::$' . $parameter->getName();
+                    throw new MetaModelException("Group on $location has no groups");
+                }
+                foreach($group->attributes as $attribute) {
+                    $this->checkGroupMember($attribute, $parameter);
+                    if ($attribute instanceof $class) {
+                        $result[] = [$attribute, $group->groups];
+                    }
+                }
+            } elseif (is_a($attributeClass, $class, true)) {
+                $attribute = $reflectionAttribute->newInstance();
+                $result[] = [$attribute, $attribute->groups ?? null];
+            }
+        }
+
+        return $result;
+    }
+
     private function getTableInfo(ReflectionClass $reflectionClass): ?Table
     {
         $tableAttributes = $reflectionClass->getAttributes(Table::class);
@@ -458,5 +530,19 @@ class ObjectModelRepository
             return true;
         }
         return (bool) array_intersect((array) $itemGroups, $requestGroups);
+    }
+
+    private function resolveCallable(mixed $callable): mixed
+    {
+        if ($callable instanceof CallableRef) {
+            $object = $this->container->get($callable->className);
+
+            if (!method_Exists($object, $callable->methodName)) {
+                throw new MetaModelException("Method $callable->methodName::$callable->methodName() does not exist");
+            }
+            $container = $this->container;
+            return $object->{$callable->methodName}(...);
+        }
+        return $callable;
     }
 }
