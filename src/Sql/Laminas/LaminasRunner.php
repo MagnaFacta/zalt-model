@@ -68,6 +68,13 @@ class LaminasRunner implements \Zalt\Model\Sql\SqlRunnerInterface
                 }
             } else {
                 $output = [Select::SQL_STAR];
+
+                // Add aliased table columns with their alias name, "alias.column" to the join
+                foreach($metaModel->getCol('table') as $name => $table) {
+                    if ($table && str_contains((string) $name, '.')) {
+                        $output[$name] = $name;
+                    }
+                }
             }
         } elseif (is_array($columns)) {
             $output = $columns;
