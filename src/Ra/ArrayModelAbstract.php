@@ -100,8 +100,6 @@ abstract class ArrayModelAbstract implements DataReaderInterface
                             }
                         }
                     }
-                } elseif (! isset($result)) {
-                    $result = false;
                 }
 
             } else {
@@ -109,7 +107,7 @@ abstract class ArrayModelAbstract implements DataReaderInterface
                     // Allow literal value interpretation
                     $result = (bool) $value;
                 } else {
-                    $val = isset($row[$name]) ? $row[$name] : null;
+                    $val = $row[$name] ?? null;
 
                     if (is_string($value) || is_string($val)) {
                         $result = ($val === $value) || (0 === strcasecmp((string) $value, (string) $val));

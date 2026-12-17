@@ -1,8 +1,5 @@
 parameters:
-	bootstrapFiles:
-		- vendor/autoload.php
 	level: 3
 	paths:
 		- src
 		- test
-	reportUnmatchedIgnoredErrors: false

@@ -18,8 +18,11 @@ class LaminasMysqlRunner extends LaminasRunner
      */
     public function fetchCount(string|JoinTableStore $tables, mixed $where): int
     {
-        $columns = ['count' => new Expression("COUNT(*)")];
-        $select = $this->getFullSelect($tables, $columns, $where, );
+        $select = $this->getGroupCountSelect($tables, $where);
+        if (! $select) {
+            $columns = ['count' => new Expression("COUNT(*)")];
+            $select = $this->getFullSelect($tables, $columns, $where);
+        }
 
         $rows = $this->fetchExtendedRowsFromSelect($tables, $select);
 

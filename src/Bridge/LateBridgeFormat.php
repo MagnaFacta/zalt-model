@@ -11,6 +11,7 @@ declare(strict_types=1);
 
 namespace Zalt\Model\Bridge;
 
+use Zalt\Late\RepeatableInterface;
 use Zalt\Late\StackInterface;
 
 /**
@@ -23,9 +24,9 @@ class LateBridgeFormat extends \Zalt\Late\LateAbstract
 {
     /**
      *
-     * @var \Zalt\Late\RepeatableInterface
+     * @var ?RepeatableInterface
      */
-    protected $repeater;
+    protected $repeater = null;
 
     /**
      *

@@ -10,6 +10,7 @@ declare(strict_types=1);
 
 namespace Zalt\Model\Type;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use Zalt\Model\MetaModelInterface;
 use Zalt\Model\MetaModelTestTrait;
 use Zalt\Model\Ra\PhpArrayModel;
@@ -62,8 +63,6 @@ class DateConversionTest extends \PHPUnit\Framework\TestCase
     }
 
     /**
-     * @dataProvider provideDates
-     *
      * @param string $input
      * @param string $display
      * @param string $storage
@@ -72,6 +71,7 @@ class DateConversionTest extends \PHPUnit\Framework\TestCase
      * @return void
      * @throws \Zalt\Model\Exception\ModelException
      */
+    #[DataProvider('provideDates')]
     public function testToStrings(string $input, string $display, string $storage, string $displayFormat, string $storageFormat): void
     {
         $row       = ['id' => 1, 'date' => $input];

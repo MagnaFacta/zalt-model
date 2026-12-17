@@ -12,6 +12,7 @@ namespace Zalt\Model\Bridge\Laminas;
 
 use Laminas\Filter\FilterInterface;
 use Zalt\Loader\ProjectOverloader;
+use Zalt\Model\Bridge\BridgeAbstract;
 use Zalt\Model\Bridge\FilterBridgeInterface;
 use Zalt\Model\Data\DataReaderInterface;
 use Zalt\Model\Data\FullDataInterface;
@@ -24,7 +25,7 @@ use Zalt\Model\ModelFieldNameAwareInterface;
  * @subpackage Model\Bridge\Laminas
  * @since      Class available since version 1.0
  */
-class LaminasFilterBridge extends \Zalt\Model\Bridge\BridgeAbstract implements FilterBridgeInterface
+class LaminasFilterBridge extends BridgeAbstract implements FilterBridgeInterface
 {
     use LaminasElementClassRetrieverTrait;
 
@@ -73,7 +74,7 @@ class LaminasFilterBridge extends \Zalt\Model\Bridge\BridgeAbstract implements F
     }
 
     /**
-     * Retrieve all filters for an field
+     * Retrieve all filters for a field
      *
      * @param string $name
      * @return array validator name => validator or array for loading
@@ -152,7 +153,7 @@ class LaminasFilterBridge extends \Zalt\Model\Bridge\BridgeAbstract implements F
             if ($output[$key] instanceof ModelFieldNameAwareInterface) {
                 $output[$key]->setName($name);
             }
-            if ($output[$key] instanceof ModelAwareInterface) {
+            if ($output[$key] instanceof ModelAwareInterface && $this->dataModel instanceof FullDataInterface) {
                 $output[$key]->setDataModel($this->dataModel);
             }
         }
