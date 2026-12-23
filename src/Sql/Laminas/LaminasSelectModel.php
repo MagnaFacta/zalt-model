@@ -29,9 +29,9 @@ class LaminasSelectModel implements DataReaderInterface
     use DataReaderTrait;
     
     /**
-     * @param \Zalt\Model\MetaModelInterface        $metaModel
-     * @param \Zalt\Model\Sql\Laminas\LaminasRunner $laminasRunner
-     * @param \Laminas\Db\Sql\Select                $select
+     * @param MetaModelInterface        $metaModel
+     * @param LaminasRunner             $laminasRunner
+     * @param \Laminas\Db\Sql\Select    $select
      */
     public function __construct(
         protected MetaModelInterface $metaModel,
@@ -47,10 +47,12 @@ class LaminasSelectModel implements DataReaderInterface
         // Different behaviour:
         // - when no columns are specified we assume the columns are specified in the select itself.
         // - this is because those columns are usually one of the reasons to use the select model.
+        // - If the select still has its default columns, we build them from the model
         // - but if columns are specified here, then we know those should be used
-        if ($columns) {
+        if ($this->shouldCreateColumns($columns)) {
             $select->columns($this->laminasRunner->createColumns($this->metaModel, $columns));
         }
+
         // file_put_contents('data/logs/echo.txt', __CLASS__ . '->' . __FUNCTION__ . '(' . __LINE__ . '): cols: ' . print_r($this->laminasRunner->createColumns($this->metaModel, $columns), true) . "\n", FILE_APPEND);
         $select->where($this->laminasRunner->createWhere($this->metaModel, $this->checkFilter($filter)));
         $select->order($this->laminasRunner->createSort($this->metaModel, $this->checkSort($sort)));
@@ -118,7 +120,7 @@ class LaminasSelectModel implements DataReaderInterface
      */
     public function loadPage(int $page, int $items, $filter = null, $sort = null, $columns = null): array
     {
-        if ($columns) {
+        if ($this->shouldCreateColumns($columns)) {
             $columns = $this->laminasRunner->createColumns($this->metaModel, $columns);
         }
         $where   = $this->laminasRunner->createWhere($this->metaModel, $this->checkFilter($filter));
@@ -140,7 +142,7 @@ class LaminasSelectModel implements DataReaderInterface
      */
     public function loadPageWithCount(?int &$total, int $page, int $items, $filter = null, $sort = null, $columns = null): array
     {
-        if ($columns) {
+        if ($this->shouldCreateColumns($columns)) {
             $columns = $this->laminasRunner->createColumns($this->metaModel, $columns);
         }
         $where   = $this->laminasRunner->createWhere($this->metaModel, $this->checkFilter($filter));
@@ -168,5 +170,10 @@ class LaminasSelectModel implements DataReaderInterface
         $output = $this->laminasRunner->fetchRowsFromSelect($selectRows, ($page - 1) * $items, $items);
 
         return $this->metaModel->processAfterLoad($output);
+    }
+
+    protected function shouldCreateColumns(mixed $columns) : bool
+    {
+        return $columns || ($columns === null && $this->select->getRawState(Select::COLUMNS) === [Select::SQL_STAR]);
     }
 }

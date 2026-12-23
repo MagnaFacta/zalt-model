@@ -171,7 +171,7 @@ abstract class FormBridgeAbstract implements FormBridgeInterface
             }
 
             if (isset($options['class'])) {
-                $options['class'] = ' ' . $autosubmitClass;
+                $options['class'] .= ' ' . $autosubmitClass;
             } else {
                 $options['class'] = $autosubmitClass;
             }
