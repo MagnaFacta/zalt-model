@@ -10,6 +10,7 @@ declare(strict_types=1);
 
 namespace Zalt\Model\Type;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use Zalt\Model\MetaModelInterface;
 use Zalt\Model\MetaModelTestTrait;
 use Zalt\Model\Ra\PhpArrayModel;
@@ -58,8 +59,6 @@ class YesNoTypeTest extends \PHPUnit\Framework\TestCase
     }
 
     /**
-     * @dataProvider providerYesNo
-     *
      * @param int $input
      * @param string $display
      * @param array $init
@@ -67,6 +66,7 @@ class YesNoTypeTest extends \PHPUnit\Framework\TestCase
      * @return void
      * @throws \Zalt\Model\Exception\ModelException
      */
+    #[DataProvider('providerYesNo')]
     public function testToStrings(int $input, string $display, array $init, string $className = ''): void
     {
         $row       = ['id' => 1, 'yesno' => $input];

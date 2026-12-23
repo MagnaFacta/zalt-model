@@ -152,7 +152,10 @@ trait SqlModelTrait
      */
     protected function getKeysForTable($tableName)
     {
-        return $this->metaModel->getItemsFor(['table' => $tableName, 'key' => true]);
+        return array_values(array_filter(
+            $this->metaModel->getItemsFor(['table' => $tableName, 'key' => true]),
+            fn ($name) => $this->metaModel->getAlias($name) === null || $this->metaModel->get($name, 'copyKey'),
+        ));
     }
 
     public function getLastQuery(): string
@@ -322,7 +325,9 @@ trait SqlModelTrait
     {
         foreach ($primaryKeys as $name) {
             $copyKey = $this->getKeyCopyName($name);
-            $returnValues[$copyKey] = $returnValues[$name];
+            if (isset($returnValues[$name])) {
+                $returnValues[$copyKey] = $returnValues[$name];
+            }
         }
 
         return $returnValues;

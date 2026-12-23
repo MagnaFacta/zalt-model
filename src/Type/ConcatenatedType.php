@@ -86,7 +86,7 @@ class ConcatenatedType extends AbstractModelType
     /**
      * Displays the content
      *
-     * @param string $value
+     * @param string|array   $value
      * @return string
      */
     public function format($value)

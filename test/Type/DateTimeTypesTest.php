@@ -10,6 +10,7 @@ declare(strict_types=1);
 
 namespace Zalt\Model\Type;
 
+use PHPUnit\Framework\Attributes\DataProvider;
 use Zalt\Model\MetaModelInterface;
 use Zalt\Model\MetaModelTestTrait;
 use Zalt\Model\Ra\PhpArrayModel;
@@ -66,6 +67,14 @@ class DateTimeTypesTest extends \PHPUnit\Framework\TestCase
             ];
     }
 
+    /**
+     * provideTypeFields() without the settings argument
+     */
+    public static function provideTypeIds(): array
+    {
+        return array_map(fn (array $args) => array_slice($args, 0, 2), self::provideTypeFields());
+    }
+
     public function testCreateLoader(): void
     {
         $loader = $this->getModelLoader();
@@ -78,12 +87,11 @@ class DateTimeTypesTest extends \PHPUnit\Framework\TestCase
     }
 
     /**
-     * @dataProvider provideTypeFields
-     *
      * @param string $field
      * @param int $typeId
      * @return void
      */
+    #[DataProvider('provideTypeIds')]
     public function testInitiation(string $field, int $typeId): void
     {
         $loader = $this->getModelLoader();
@@ -120,13 +128,12 @@ class DateTimeTypesTest extends \PHPUnit\Framework\TestCase
     }
 
     /**
-     * @dataProvider provideTypeFields
-     *
      * @param string $field
      * @param int $typeId
      * $param array $settings
      * @return void
      */
+    #[DataProvider('provideTypeFields')]
     public function testPresetNotOverwritten(string $field, int $typeId, array $settings): void
     {
         $loader = $this->getModelLoader();

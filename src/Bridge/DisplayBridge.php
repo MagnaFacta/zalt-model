@@ -28,7 +28,7 @@ class DisplayBridge extends BridgeAbstract
      * @param string $name The real name and not e.g. the key id
      * @return array
      */
-    protected function _compile($name): array
+    protected function _compile(string $name): array
     {
         $output = [];
         
@@ -37,7 +37,7 @@ class DisplayBridge extends BridgeAbstract
 
             $output['multiOptions'] = function ($value) use ($options) {
                 if (null === $value) {
-                    return isset($options['']) ? $options[''] : null;
+                    return $options[''] ?? null;
                 }
                 return is_scalar($value) && array_key_exists($value, $options) ? $options[$value] : $value;
             };

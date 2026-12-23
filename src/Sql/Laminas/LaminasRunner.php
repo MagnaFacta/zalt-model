@@ -53,7 +53,11 @@ class LaminasRunner implements \Zalt\Model\Sql\SqlRunnerInterface
      */
     public function createColumns(MetaModelInterface $metaModel, mixed $columns): mixed
     {
-        if (null === $columns) {
+        if (null === $columns && $metaModel->hasMeta(SqlRunnerInterface::GROUP_BY)) {
+            // Grouped: only the group fields, the expressions (aggregates) are added below
+            $groupFields = (array) $metaModel->getMeta(SqlRunnerInterface::GROUP_BY);
+            $output = array_combine($groupFields, $groupFields);
+        } elseif (null === $columns) {
             $output = [];
             if ($metaModel->hasItemsUsed()) {
                 $output = $metaModel->getItemsUsed();
@@ -64,6 +68,13 @@ class LaminasRunner implements \Zalt\Model\Sql\SqlRunnerInterface
                 }
             } else {
                 $output = [Select::SQL_STAR];
+
+                // Add aliased table columns with their alias name, "alias.column" to the join
+                foreach($metaModel->getCol('table') as $name => $table) {
+                    if ($table && str_contains((string) $name, '.')) {
+                        $output[$name] = $name;
+                    }
+                }
             }
         } elseif (is_array($columns)) {
             $output = $columns;
@@ -82,6 +93,50 @@ class LaminasRunner implements \Zalt\Model\Sql\SqlRunnerInterface
         }
 
         return $output;
+    }
+
+    /**
+     * The GROUP BY of the model, with fields replaced by their column_expression
+     *
+     * @return array<string|Expression>
+     */
+    public function createGroup(MetaModelInterface $metaModel): array
+    {
+        $output = [];
+        foreach ((array) $metaModel->getMeta(SqlRunnerInterface::GROUP_BY, []) as $field) {
+            $expression = $metaModel->get($field, 'column_expression');
+            if ($expression) {
+                $output[] = $expression instanceof Expression ? $expression : new Expression($expression);
+            } else {
+                $output[] = $field;
+            }
+        }
+        return $output;
+    }
+
+    /**
+     * Select counting the groups of a grouped model, null when the model is not grouped
+     */
+    protected function getGroupCountSelect(string|JoinTableStore $tables, mixed $where): ?Select
+    {
+        if (!$this->isGrouped($tables)) {
+            return null;
+        }
+        $inner = $this->getSelect($tables);
+        $inner->columns(['grouped' => new Expression('1')], false);
+        if ($where) {
+            $inner->where($where);
+        }
+
+        $select = $this->sql->select(['grouped_rows' => $inner]);
+        $select->columns(['count' => new Expression("COUNT(*)")], false);
+
+        return $select;
+    }
+
+    protected function isGrouped(string|JoinTableStore $tables): bool
+    {
+        return ($tables instanceof JoinTableStore) && $tables->getMetaModel()->hasMeta(SqlRunnerInterface::GROUP_BY);
     }
 
     /**
@@ -222,10 +277,13 @@ class LaminasRunner implements \Zalt\Model\Sql\SqlRunnerInterface
      */
     public function fetchCount(string|JoinTableStore $tables, mixed $where): int
     {
-        $select = $this->getSelect($tables);
-        $select->columns(['count' => new Expression("COUNT(*)")]);
-        if ($where) {
-            $select->where($where);
+        $select = $this->getGroupCountSelect($tables, $where);
+        if (! $select) {
+            $select = $this->getSelect($tables);
+            $select->columns(['count' => new Expression("COUNT(*)")]);
+            if ($where) {
+                $select->where($where);
+            }
         }
         $select->limit(1);
 
@@ -344,6 +402,11 @@ class LaminasRunner implements \Zalt\Model\Sql\SqlRunnerInterface
 
                 $select->join($table, $where, [], $join->isInnerJoin() ? Select::JOIN_INNER : Select::JOIN_LEFT);
             }
+        }
+
+        $group = $this->createGroup($tables->getMetaModel());
+        if ($group) {
+            $select->group($group);
         }
         return $select;
     }

@@ -11,6 +11,7 @@ declare(strict_types=1);
 
 namespace Zalt\Model\Bridge;
 
+use ArrayObject;
 use Zalt\Late\LateCall;
 use Zalt\Late\RepeatableInterface;
 use Zalt\Model\Data\DataReaderInterface;
@@ -45,7 +46,7 @@ interface BridgeInterface
      * Extra parameters can be added in subclasses, but the first parameter
      * must remain the model.
      *
-     * @param \Zalt\Model\Data\DataReaderInterface $model
+     * @param DataReaderInterface $model
      */
     public function __construct(DataReaderInterface $model);
 
@@ -70,7 +71,7 @@ interface BridgeInterface
     /**
      * Format a value using the rules for the specified name.
      *
-     * This is the workhouse function for the foematter and can
+     * This is the workhouse function for the formatter and can
      * also be used with data not loaded from the model.
      *
      * To add the raw value to the called function as raw parameter, use an array callback for function,
@@ -88,7 +89,7 @@ interface BridgeInterface
      *
      * @param string $name The field name or key name
      * @return mixed Lazy unless in single row mode
-     * @throws \Zalt\Model\Exception\MetaModelException
+     * @throws MetaModelException
      */
     public function getFormatted(string $name): mixed;
 
@@ -96,7 +97,7 @@ interface BridgeInterface
      * Return the lazy value without any processing.
      *
      * @param string $name The field name or key name
-     * @return \Zalt\Late\LateCall
+     * @return ?LateCall
      */
     public function getLate(string $name): ?LateCall;
 
@@ -117,21 +118,21 @@ interface BridgeInterface
 
     /**
      *
-     * @return \Zalt\Model\Data\DataReaderInterface
+     * @return DataReaderInterface
      */
     public function getModel(): DataReaderInterface;
 
     /**
      * Get the repeater source for the lazy data
      *
-     * @return \Zalt\Late\RepeatableInterface
+     * @return RepeatableInterface
      */
     public function getRepeater(): RepeatableInterface;
 
     /**
      * Switch to single row mode and return that row.
      *
-     * @return array, ArrayObject or false when no row was found
+     * @return array|ArrayObject|false
      * @throws MetaModelException
      */
     public function getRow(): mixed;
@@ -147,8 +148,8 @@ interface BridgeInterface
      * Set the mode to one of Lazy (works with any other mode), one single row or multi row mode.
      *
      * @param int $mode On of the MODE_ constants
-     * @return \Zalt\Model\Bridge\BridgeInterface (continuation pattern)
-     * @throws \Zalt\Model\Exception\MetaModelException The mode can only be set once
+     * @return BridgeInterface (continuation pattern)
+     * @throws MetaModelException The mode can only be set once
      */
     public function setMode(int $mode): BridgeInterface;
     
@@ -156,7 +157,7 @@ interface BridgeInterface
      * Set the repeater source for the lazy data
      *
      * @param mixed $repeater \MUtil\Lazy\RepeatableInterface or something that can be made into one.
-     * @return \Zalt\Model\Bridge\BridgeInterface (continuation pattern)
+     * @return BridgeInterface (continuation pattern)
      */
     public function setRepeater($repeater): BridgeInterface;
 }

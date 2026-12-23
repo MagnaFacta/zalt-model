@@ -11,6 +11,7 @@ declare(strict_types=1);
 
 namespace Zalt\Model\Bridge;
 
+use ArrayObject;
 use Zalt\Late\Late;
 use Zalt\Late\LateCall;
 use Zalt\Late\RepeatableInterface;
@@ -129,7 +130,7 @@ abstract class FormBridgeAbstract implements FormBridgeInterface
      *
      * @param string $name
      * @param array $options
-     * @param array $allowedOptionsKeys containing arrays and string keys of $this->_allowedOptions
+     * @param array|string $allowedOptionsKeys containing arrays and string keys of $this->_allowedOptions
      * @return array
      */
     protected function _mergeOptions($name, array $options, ...$allowedOptionsKeys)
@@ -471,7 +472,6 @@ abstract class FormBridgeAbstract implements FormBridgeInterface
             // @phpstan-ignore assign.propertyType
             $this->filterBridge = $this->dataModel->getBridgeFor('filter');
         }
-        // @phpstan-ignore return.type
         return $this->filterBridge;
     }
 
@@ -524,7 +524,7 @@ abstract class FormBridgeAbstract implements FormBridgeInterface
     /**
      * @inheritDoc
      */
-    public function getRow() : mixed
+    public function getRow(): array|ArrayObject|false
     {
         return $this->dataModel->loadFirst();
     }
@@ -535,7 +535,6 @@ abstract class FormBridgeAbstract implements FormBridgeInterface
             // @phpstan-ignore assign.propertyType
             $this->validatorBridge = $this->dataModel->getBridgeFor('validator');
         }
-        // @phpstan-ignore return.type
         return $this->validatorBridge;
     }
 
@@ -552,10 +551,6 @@ abstract class FormBridgeAbstract implements FormBridgeInterface
      */
     public function setAllowedOptions($key, $options)
     {
-        if (is_string($options)) {
-            $options = array($options);
-        }
-
         $this->_allowedOptions[$key] = $options;
         return $this;
     }

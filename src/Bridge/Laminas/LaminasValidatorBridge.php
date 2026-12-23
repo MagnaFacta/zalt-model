@@ -10,13 +10,15 @@ declare(strict_types=1);
 
 namespace Zalt\Model\Bridge\Laminas;
 
+use Laminas\Validator\NumberComparison;
+use ReflectionClass;
 use Laminas\Validator\Digits;
 use Laminas\Validator\InArray;
-use Laminas\Validator\LessThan;
 use Laminas\Validator\NotEmpty;
 use Laminas\Validator\StringLength;
 use Laminas\Validator\ValidatorInterface;
 use Zalt\Loader\ProjectOverloader;
+use Zalt\Model\Bridge\BridgeAbstract;
 use Zalt\Model\Bridge\ValidatorBridgeInterface;
 use Zalt\Model\Data\DataReaderInterface;
 use Zalt\Model\Data\FullDataInterface;
@@ -37,7 +39,7 @@ use Zalt\Model\ModelFieldNameAwareInterface;
  * @subpackage Model\Bridge\Laminas
  * @since      Class available since version 1.0
  */
-class LaminasValidatorBridge extends \Zalt\Model\Bridge\BridgeAbstract implements ValidatorBridgeInterface
+class LaminasValidatorBridge extends BridgeAbstract implements ValidatorBridgeInterface
 {
     use LaminasElementClassRetrieverTrait;
 
@@ -67,7 +69,7 @@ class LaminasValidatorBridge extends \Zalt\Model\Bridge\BridgeAbstract implement
      *
      * @var int
      */
-    public $defaultTextSize = 40;
+    public int $defaultTextSize = 40;
 
     protected ProjectOverloader $validatorOverloader;
 
@@ -117,7 +119,7 @@ class LaminasValidatorBridge extends \Zalt\Model\Bridge\BridgeAbstract implement
         if (empty($validator['options'])) {
             $instance = new $name;
         } else {
-            $r = new \ReflectionClass($name);
+            $r = new ReflectionClass($name);
             if ($r->hasMethod('__construct')) {
                 $numeric = false;
                 if (is_array($validator['options'])) {
@@ -165,19 +167,17 @@ class LaminasValidatorBridge extends \Zalt\Model\Bridge\BridgeAbstract implement
      * @return self
      * @throws ModelValidatorLoadException if invalid validator type
      */
-    public function addValidator($validator, $breakChainOnFailure = false, $options = [])
+    public function addValidator(string|ValidatorInterface $validator, bool $breakChainOnFailure = false, array $options = []): self
     {
         if ($validator instanceof ValidatorInterface) {
             $name = get_class($validator);
-        } elseif (is_string($validator)) {
+        } else {
             $name      = $validator;
             $validator = [
                 'validator' => $validator,
                 'breakChainOnFailure' => $breakChainOnFailure,
                 'options'             => $options,
             ];
-        } else {
-            throw new ModelValidatorLoadException('Invalid validator provided to addValidator; must be string or \\Laminas\\Validator\\ValidatorInterface');
         }
 
         $this->_validators[$name] = $validator;
@@ -257,7 +257,7 @@ class LaminasValidatorBridge extends \Zalt\Model\Bridge\BridgeAbstract implement
             $options = $this->metaModel->get($name, 'multiOptions');
             if ($options) {
                 if ($required) {
-                    // Testting NotEmpty no longer needed.
+                    // Testing NotEmpty no longer needed.
                     $required = false;
                 } else {
                     $options[''] = null;
@@ -344,9 +344,9 @@ class LaminasValidatorBridge extends \Zalt\Model\Bridge\BridgeAbstract implement
                 $output[StringLength::class] = [StringLength::class, false, $stringlength];
             }
             if ($type === MetaModelInterface::TYPE_NUMERIC) {
-                if ($stringlength['max']) {
-                    $maxSize = (int)1 . str_repeat('0', $stringlength['max']);
-                    $output[LessThan::class] = [LessThan::class, false, ['max' => $maxSize]];
+                if (! empty($stringlength['max'])) {
+                    $maxSize = 1 . str_repeat('0', $stringlength['max']);
+                    $output[NumberComparison::class] = [NumberComparison::class, false, ['max' => $maxSize, 'inclusiveMax' => false]];
                 }
             }
         }
@@ -403,7 +403,7 @@ class LaminasValidatorBridge extends \Zalt\Model\Bridge\BridgeAbstract implement
         return $this->_loadedValidators[$name];
     }
 
-    protected function loadDefaultElementCompilers()
+    protected function loadDefaultElementCompilers(): void
     {
         // $this->setElementClassCompiler('File', [$this, 'getElementValidatorsFile'])
         $this->setElementClassCompiler('Password', [$this, 'getElementValidatorsPassword'])
@@ -411,12 +411,12 @@ class LaminasValidatorBridge extends \Zalt\Model\Bridge\BridgeAbstract implement
             ->setElementClassCompiler('Textarea', [$this, 'getElementValidatorsTextarea']);
     }
 
-    protected function loadDefaultTypeCompilers()
+    protected function loadDefaultTypeCompilers(): void
     {
         $this->setTypeClassCompiler(MetaModelInterface::TYPE_NUMERIC, [$this, 'getTypeValidatorsNumeric']);
     }
 
-    protected function loadValidators(string $name, array $validators)
+    protected function loadValidators(string $name, array $validators): array
     {
         $output = [];
         if ($validators) {
@@ -433,7 +433,7 @@ class LaminasValidatorBridge extends \Zalt\Model\Bridge\BridgeAbstract implement
                 if ($output[$key] instanceof ModelFieldNameAwareInterface) {
                     $output[$key]->setName($name);
                 }
-                if ($output[$key] instanceof ModelAwareInterface) {
+                if ($output[$key] instanceof ModelAwareInterface && $this->dataModel instanceof FullDataInterface) {
                     $output[$key]->setDataModel($this->dataModel);
                 }
             }
